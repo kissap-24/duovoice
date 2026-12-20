@@ -1,0 +1,1696 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>DUO VOICE ARCADE</title>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@latest/dist/galmuri.css">
+  <style>
+    :root {
+      --bg-dark: #11131a;
+      --chassis: #1a1d28;
+      --panel: #232736;
+      --border-light: #3b4259;
+      --border-dark: #0b0c10;
+      --accent: #38bdf8;
+      --accent-glow: rgba(56, 189, 248, 0.25);
+      --green: #4ade80;
+      --yellow: #facc15;
+      --red: #f87171;
+      --orange: #fb923c;
+      --purple: #c084fc;
+      --text-main: #f1f5f9;
+      --text-dim: #94a3b8;
+    }
+
+    * {
+      box-sizing: border-box;
+      font-family: 'Galmuri11', 'Galmuri9', monospace, sans-serif;
+      image-rendering: pixelated;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      overscroll-behavior: none;
+      touch-action: manipulation;
+      background-color: var(--bg-dark);
+      background-image: radial-gradient(#252938 1px, transparent 1px);
+      background-size: 12px 12px;
+      color: var(--text-main);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .console-box {
+      width: min(355px, 95vw);
+      max-height: 98dvh;
+      background: var(--chassis);
+      border: 3px solid var(--border-light);
+      box-shadow: 
+        0 0 0 3px var(--border-dark),
+        6px 6px 0 3px rgba(0, 0, 0, 0.6);
+      display: flex;
+      flex-direction: column;
+      transition: width 0.2s ease;
+    }
+
+    .top-bar {
+      background: #0f1117;
+      border-bottom: 3px solid var(--border-light);
+      padding: 7px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      flex-shrink: 0;
+      gap: 6px;
+    }
+
+    .top-left { display: flex; align-items: center; }
+    .top-right { display: flex; align-items: center; gap: 6px; }
+
+    .status-dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      background: var(--text-dim);
+      margin-right: 6px;
+    }
+    .status-dot.locked { background: var(--red); }
+    .status-dot.credit { background: var(--green); box-shadow: 0 0 5px var(--green); }
+    .status-dot.waiting { background: var(--yellow); animation: blink 1s infinite; }
+    .status-dot.on-air { background: var(--red); box-shadow: 0 0 6px var(--red); animation: blink 1.2s infinite; }
+
+    @keyframes blink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.25; }
+    }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-6px); }
+      75% { transform: translateX(6px); }
+    }
+    .shake { animation: shake 0.25s ease-in-out 2; }
+
+    .btn-rec {
+      background: #991b1b;
+      color: #fee2e2;
+      border: 2px solid #f87171;
+      padding: 3px 8px;
+      font-size: 10px;
+      font-weight: bold;
+      cursor: pointer;
+      display: none;
+      align-items: center;
+      gap: 4px;
+      box-shadow: 0 2px 0 #450a0a;
+    }
+    .btn-rec:hover { background: #b91c1c; }
+    .btn-rec:active { transform: translateY(1px); }
+    .btn-rec.recording {
+      background: #dc2626;
+      color: #ffffff;
+      border-color: #fef08a;
+      box-shadow: 0 0 8px rgba(239, 68, 68, 0.8);
+      animation: blink 1s infinite;
+    }
+
+    .btn-exit-mini {
+      background: #334155;
+      color: #e2e8f0;
+      border: 2px solid #64748b;
+      padding: 3px 7px;
+      font-size: 10px;
+      cursor: pointer;
+    }
+    .btn-exit-mini:hover { background: #475569; }
+    .btn-exit-mini:active { transform: translateY(1px); }
+
+    #coinView { padding: 24px 20px; text-align: center; }
+
+    .arcade-title {
+      font-size: 19px;
+      font-weight: bold;
+      color: var(--yellow);
+      text-shadow: 2px 2px 0 #0b0c10;
+      margin: 0 0 6px 0;
+      letter-spacing: 1px;
+    }
+
+    .insert-coin-blink {
+      font-size: 12px;
+      font-weight: bold;
+      color: var(--accent);
+      margin: 10px 0 16px 0;
+      animation: blink 1.1s infinite;
+    }
+
+    .coin-slot-box {
+      background: #0f1117;
+      border: 2px solid var(--border-light);
+      padding: 14px 12px;
+      margin-bottom: 14px;
+      box-shadow: inset 0 3px 6px rgba(0,0,0,0.8);
+    }
+
+    .coin-slot-visual {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: #1a1d28;
+      border: 2px solid #475569;
+      padding: 4px 10px;
+      margin-bottom: 10px;
+      font-size: 10px;
+      color: var(--yellow);
+    }
+
+    .coin-slit {
+      width: 4px;
+      height: 14px;
+      background: #000;
+      border: 1px solid #f87171;
+    }
+
+    .pin-input {
+      width: 100%;
+      background: #161923;
+      border: 2px solid var(--accent);
+      color: var(--yellow);
+      font-size: 18px;
+      font-weight: bold;
+      text-align: center;
+      letter-spacing: 4px;
+      padding: 9px;
+      outline: none;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+    .pin-input::placeholder {
+      letter-spacing: 1px;
+      font-size: 12px;
+      color: #475569;
+    }
+
+    .btn-coin-enter {
+      width: 100%;
+      background: #b45309;
+      border: 2px solid #0b0c10;
+      box-shadow: inset 2px 2px 0 #f59e0b, inset -2px -2px 0 #78350f, 0 4px 0 #451a03;
+      color: #fef08a;
+      padding: 12px;
+      font-size: 13px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    .btn-coin-enter:hover { background: #d97706; }
+    .btn-coin-enter:active {
+      transform: translateY(3px);
+      box-shadow: inset 2px 2px 0 #78350f, 0 1px 0 #451a03;
+    }
+
+    .pin-msg {
+      margin-top: 12px;
+      font-size: 11px;
+      color: var(--text-dim);
+      min-height: 14px;
+    }
+
+    #lobbyView { display: none; padding: 22px 20px; text-align: center; }
+
+    .title-logo {
+      font-size: 18px;
+      font-weight: bold;
+      color: var(--accent);
+      text-shadow: 2px 2px 0 #0b0c10;
+      margin: 0 0 6px 0;
+      letter-spacing: 1px;
+    }
+
+    .sub-logo { font-size: 11px; color: var(--green); margin: 0 0 18px 0; }
+    .lobby-cards { display: flex; flex-direction: column; gap: 10px; }
+
+    .select-card {
+      width: 100%;
+      background: var(--panel);
+      border: 2px solid var(--border-light);
+      box-shadow: inset -2px -2px 0 #141720, inset 2px 2px 0 #33394d;
+      color: var(--text-main);
+      padding: 15px 14px;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 14px;
+      font-weight: bold;
+    }
+
+    .select-card:hover, .select-card:active {
+      border-color: var(--accent);
+      background: #282e42;
+      box-shadow: 0 0 12px var(--accent-glow);
+    }
+
+    .select-card .cursor { color: var(--yellow); margin-right: 8px; }
+    .badge-1p { font-size: 10px; padding: 3px 7px; background: #1e1b4b; border: 1px solid #818cf8; color: #c7d2fe; }
+    .badge-2p { font-size: 10px; padding: 3px 7px; background: #064e3b; border: 1px solid #34d399; color: #a7f3d0; }
+    .press-start { margin-top: 14px; font-size: 11px; color: var(--text-dim); animation: blink 1.5s infinite; }
+
+    #studioView { display: none; padding: 8px 10px; }
+    .studio-grid { display: flex; flex-direction: column; }
+
+    .section-label {
+      font-size: 9px;
+      color: var(--accent);
+      margin-bottom: 3px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .mixer-desk {
+      background: #13151e;
+      border: 2px solid var(--border-light);
+      padding: 6px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 5px;
+      margin-bottom: 6px;
+    }
+
+    .channel-strip {
+      background: var(--panel);
+      border: 2px solid #2e3447;
+      padding: 4px 3px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .ch-name { font-size: 10px; font-weight: bold; color: var(--text-main); margin-bottom: 4px; }
+
+    .fader-area {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      height: 76px;
+      margin-bottom: 4px;
+      touch-action: none;
+    }
+
+    .v-slider-wrap {
+      width: 24px;
+      height: 74px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+
+    input[type="range"].v-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 70px;
+      height: 8px;
+      background: #0b0c10;
+      border: 2px solid #3b4259;
+      transform: rotate(-90deg);
+      cursor: pointer;
+      outline: none;
+      touch-action: none;
+    }
+
+    input[type="range"].v-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 19px;
+      background: #cbd5e1;
+      border: 2px solid #0b0c10;
+      box-shadow: inset 2px 2px 0 #ffffff, inset -2px -2px 0 #64748b;
+      cursor: pointer;
+    }
+
+    input[type="range"].v-slider.pitch-fader::-webkit-slider-thumb {
+      background: var(--accent);
+      box-shadow: inset 2px 2px 0 #bae6fd, inset -2px -2px 0 #0284c7;
+    }
+
+    .led-meter {
+      display: flex;
+      flex-direction: column-reverse;
+      gap: 2px;
+      height: 70px;
+      justify-content: space-between;
+    }
+
+    .led-seg { width: 7px; height: 5px; background: #1b1e29; border: 1px solid #0b0c10; }
+    .led-seg.on.low { background: var(--green); box-shadow: 0 0 4px var(--green); }
+    .led-seg.on.mid { background: var(--yellow); }
+    .led-seg.on.high { background: var(--red); }
+
+    .pitch-scale {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      height: 68px;
+      font-size: 8px;
+      color: var(--text-dim);
+      text-align: left;
+    }
+
+    .ch-val {
+      font-size: 9px;
+      background: #0b0c10;
+      color: var(--green);
+      padding: 2px 4px;
+      border: 1px solid #33394d;
+      min-width: 48px;
+      text-align: center;
+      margin-bottom: 3px;
+    }
+    .ch-val.pitch-val { color: var(--accent); }
+
+    .btn-mini-reset {
+      font-size: 8px;
+      padding: 2px 5px;
+      background: #33394d;
+      color: #e2e8f0;
+      border: 1px solid var(--border-light);
+      cursor: pointer;
+    }
+    .btn-mini-reset:hover { border-color: var(--accent); }
+    .btn-mini-reset:active { background: var(--accent); color: #0b0c10; }
+
+    .hardware-deck {
+      background: #0f1117;
+      border: 2px solid var(--border-light);
+      padding: 4px 4px 6px 4px;
+      margin-bottom: 6px;
+      box-shadow: inset 0 3px 6px rgba(0,0,0,0.8);
+    }
+
+    .hw-btn-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+    .fx-btn-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+    .sfx-btn-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+
+    .hw-btn-housing { background: #07080b; padding: 2px 2px 4px 2px; border: 1px solid #262b3d; }
+
+    .hw-key {
+      width: 100%;
+      height: 31px;
+      border: 2px solid #0b0c10;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 2px 1px;
+      cursor: pointer;
+      transition: transform 0.06s, box-shadow 0.06s;
+    }
+
+    .hw-key.inactive {
+      background: #2c3142;
+      color: #7c859e;
+      box-shadow: inset 2px 2px 0 #454d66, inset -2px -2px 0 #1b1e29, 0 3px 0 #141720;
+    }
+    .hw-key.inactive:hover { background: #353b50; }
+    .hw-key.inactive:active { transform: translateY(2px); box-shadow: inset 2px 2px 0 #1b1e29, 0 1px 0 #141720; }
+
+    .hw-key.saved {
+      background: #334155;
+      color: #f8fafc;
+      border-color: #38bdf8;
+      box-shadow: inset 2px 2px 0 #64748b, inset -2px -2px 0 #1e293b, 0 3px 0 #0284c7, 0 0 6px rgba(56, 189, 248, 0.35);
+    }
+    .hw-key.saved:hover { background: #3e4f66; }
+
+    .hw-key.saved.pressed {
+      background: #1e3a5f;
+      color: #4ade80;
+      border-color: #4ade80;
+      transform: translateY(2px);
+      box-shadow: inset 2px 2px 0 #0f172a, inset -1px -1px 0 #38bdf8, 0 1px 0 #15803d, 0 0 8px rgba(74, 222, 128, 0.45);
+    }
+
+    .fx-key {
+      width: 100%;
+      height: 32px;
+      border: 2px solid #0b0c10;
+      background: #282330;
+      color: #cbd5e1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 2px 1px;
+      cursor: pointer;
+      box-shadow: inset 2px 2px 0 #443b54, inset -2px -2px 0 #17141c, 0 3px 0 #0f0d14;
+      transition: transform 0.06s, box-shadow 0.06s;
+    }
+    .fx-key:hover { background: #332c3d; }
+    .fx-key.active {
+      background: #431407;
+      color: #fed7aa;
+      border-color: var(--orange);
+      transform: translateY(2px);
+      box-shadow: inset 2px 2px 0 #270a02, inset -1px -1px 0 #fb923c, 0 1px 0 #9a3412, 0 0 8px rgba(251, 146, 60, 0.45);
+    }
+    .fx-lamp { width: 12px; height: 2px; background: #11131a; border: 1px solid #000; }
+    .fx-key.active .fx-lamp { background: var(--orange); box-shadow: 0 0 5px var(--orange); }
+    .fx-icon { font-size: 9px; line-height: 1; }
+    .fx-name { font-size: 8px; font-weight: bold; letter-spacing: -0.3px; }
+
+    .sfx-key {
+      width: 100%;
+      height: 26px;
+      border: 2px solid #0b0c10;
+      background: #1e293b;
+      color: #e2e8f0;
+      font-size: 9px;
+      font-weight: bold;
+      cursor: pointer;
+      box-shadow: inset 2px 2px 0 #334155, inset -2px -2px 0 #0f172a, 0 2px 0 #020617;
+    }
+    .sfx-key:hover { background: #293548; border-color: var(--purple); }
+    .sfx-key:active {
+      transform: translateY(2px);
+      background: #3b0764;
+      color: #f3e8ff;
+      box-shadow: inset 2px 2px 0 #1e1b4b, 0 0 0 #020617;
+    }
+
+    .key-lamp { width: 14px; height: 2px; background: #11131a; border: 1px solid #000; }
+    .hw-key.saved .key-lamp { background: #38bdf8; box-shadow: 0 0 4px #38bdf8; }
+    .hw-key.saved.pressed .key-lamp { background: #4ade80; box-shadow: 0 0 5px #4ade80; }
+
+    .key-label { font-size: 7px; opacity: 0.8; }
+    .key-val { font-size: 8px; font-weight: bold; }
+
+    .btn-audio-unlock {
+      width: 100%;
+      background: #b45309;
+      border: 2px solid var(--yellow);
+      color: #fef08a;
+      padding: 6px;
+      font-size: 11px;
+      margin-bottom: 6px;
+      cursor: pointer;
+      display: none;
+    }
+
+    .btn-mute-big {
+      width: 100%;
+      background: #2c3142;
+      border: 2px solid #0b0c10;
+      box-shadow: inset 2px 2px 0 #454d66, inset -2px -2px 0 #1b1e29, 0 3px 0 #141720;
+      color: var(--text-main);
+      padding: 8px;
+      font-size: 12px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    .btn-mute-big:hover { background: #353b50; }
+    .btn-mute-big:active { transform: translateY(2px); box-shadow: inset 2px 2px 0 #1b1e29, 0 1px 0 #141720; }
+    .btn-mute-big.muted {
+      background: #7f1d1d;
+      border-color: var(--red);
+      color: #fecaca;
+      transform: translateY(2px);
+      box-shadow: inset 2px 2px 0 #450a0a, 0 1px 0 #450a0a;
+    }
+
+    .pc-shortcut-hint { display: none; }
+    .status-log { margin-top: 6px; font-size: 10px; color: var(--text-dim); text-align: center; line-height: 1.3; }
+
+    @media (min-width: 768px) {
+      .console-box { width: 760px; }
+      .top-bar { padding: 10px 18px; font-size: 12px; }
+      .btn-rec { padding: 4px 10px; font-size: 11px; }
+      #lobbyView { padding: 32px 28px; }
+      .lobby-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+      .select-card { padding: 20px 16px; font-size: 15px; }
+      #studioView { padding: 16px 18px; }
+      .studio-grid { display: grid; grid-template-columns: 1fr 1.25fr; gap: 16px; align-items: stretch; }
+      .mixer-desk { margin-bottom: 0; padding: 12px; gap: 10px; }
+      .fader-area { height: 196px; }
+      .v-slider-wrap { height: 190px; }
+      input[type="range"].v-slider { width: 186px; height: 10px; }
+      .led-meter { height: 186px; }
+      .led-seg { width: 9px; height: 16px; }
+      .pitch-scale { height: 184px; font-size: 9px; }
+      .right-rack { display: flex; flex-direction: column; justify-content: space-between; }
+      .hw-key { height: 42px; }
+      .fx-key { height: 42px; }
+      .sfx-key { height: 32px; font-size: 10px; }
+      .fx-icon { font-size: 11px; }
+      .fx-name { font-size: 9px; }
+      .key-label { font-size: 8px; }
+      .key-val { font-size: 10px; }
+      .btn-mute-big { padding: 12px; font-size: 13px; }
+      .pc-shortcut-hint {
+        display: block;
+        background: #0f1117;
+        border: 1px solid #262b3d;
+        padding: 6px 8px;
+        font-size: 10px;
+        color: var(--text-dim);
+        line-height: 1.4;
+        margin-bottom: 7px;
+      }
+      .pc-shortcut-hint b { color: var(--accent); }
+    }
+    .btn-mon {
+      background: #1e293b;
+      color: #cbd5e1;
+      border: 2px solid #64748b;
+      padding: 3px 7px;
+      font-size: 10px;
+      font-weight: bold;
+      cursor: pointer;
+      display: none;
+      align-items: center;
+      gap: 3px;
+      box-shadow: 0 2px 0 #0f172a;
+    }
+    .btn-mon:hover { background: #334155; }
+    .btn-mon:active { transform: translateY(1px); }
+    .btn-mon.active {
+      background: #0284c7;
+      color: #ffffff;
+      border-color: #7dd3fc;
+      box-shadow: 0 0 8px rgba(56, 189, 248, 0.75);
+    }
+  </style>
+</head>
+<body>
+
+  <div class="console-box" id="consoleBox">
+    <div class="top-bar">
+      <div class="top-left">
+        <span id="statusDot" class="status-dot locked"></span>
+        <span id="topStatusText">LOCKED</span>
+      </div>
+      <div class="top-right">
+        <span id="creditText" style="color:var(--yellow);">CREDIT 00</span>
+        <button id="monBtn" class="btn-mon" onclick="toggleMonitor()">🎧 MON</button>
+        <button id="recBtn" class="btn-rec" onclick="toggleRecording()">● REC</button>
+        <button id="exitBtn" class="btn-exit-mini" onclick="leaveChat()" style="display:none;">EXIT ✕</button>
+      </div>
+    </div>
+
+    <!-- 0. INSERT COIN -->
+    <div id="coinView">
+      <h1 class="arcade-title">★ DUO VOICE ★</h1>
+      <div class="insert-coin-blink">INSERT COIN</div>
+
+      <div class="coin-slot-box">
+        <div class="coin-slot-visual">
+          <div class="coin-slit"></div>
+          <span>ENTER SECRET PASSCODE</span>
+        </div>
+        <input 
+          type="password" 
+          id="pinInput" 
+          class="pin-input" 
+          maxlength="24" 
+          placeholder="••••" 
+          onkeydown="if(event.key==='Enter') insertCoin()"
+        >
+      </div>
+
+      <button class="btn-coin-enter" onclick="insertCoin()">🪙 COIN IN (입장하기)</button>
+      <div class="pin-msg" id="pinMsg">비밀번호를 입력해 코인을 투입하세요</div>
+    </div>
+
+    <!-- 1. 1P / 2P 플레이어 선택 화면 -->
+    <div id="lobbyView">
+      <h1 class="title-logo">PLAYER SELECT</h1>
+      <p class="sub-logo">CREDIT 01 - READY</p>
+
+      <div class="lobby-cards">
+        <button class="select-card" onclick="start('1p')">
+          <span><span class="cursor">▶</span>1P START</span>
+          <span class="badge-1p">HOST / 방장</span>
+        </button>
+
+        <button class="select-card" onclick="start('2p')">
+          <span><span class="cursor">▶</span>2P START</span>
+          <span class="badge-2p">JOIN / 참가</span>
+        </button>
+      </div>
+
+      <div class="press-start">1P / 2P 서로 다른 번호로 입장</div>
+    </div>
+
+    <!-- 2. 스튜디오 믹서 콘솔 화면 -->
+    <div id="studioView">
+      <button id="audioBtn" class="btn-audio-unlock" onclick="forcePlayAudio()">
+        🔊 SOUND OFF - 터치해서 소리 켜기
+      </button>
+
+      <div class="section-label">
+        <span>[ STUDIO MIXER CONSOLE ]</span>
+        <span id="roleBadge" style="color:var(--yellow);">1P</span>
+      </div>
+
+      <div class="studio-grid">
+        <div class="mixer-desk">
+          <div class="channel-strip">
+            <div class="ch-name">MIC IN</div>
+            <div class="fader-area" onwheel="wheelAdjust(event, 'micVol', 5)">
+              <div class="v-slider-wrap">
+                <input type="range" class="v-slider" id="micVol" min="0" max="250" value="100" oninput="setMicVol(this.value)">
+              </div>
+              <div class="led-meter" id="micMeter">
+                <div class="led-seg"></div><div class="led-seg"></div><div class="led-seg"></div>
+                <div class="led-seg"></div><div class="led-seg"></div><div class="led-seg"></div>
+                <div class="led-seg"></div><div class="led-seg"></div>
+              </div>
+            </div>
+            <div class="ch-val" id="micVal">100%</div>
+            <button class="btn-mini-reset" onclick="resetMic()">100%</button>
+          </div>
+
+          <div class="channel-strip">
+            <div class="ch-name">SPK OUT</div>
+            <div class="fader-area" onwheel="wheelAdjust(event, 'spkVol', 10)">
+              <div class="v-slider-wrap">
+                <input type="range" class="v-slider" id="spkVol" min="0" max="400" value="150" oninput="setSpkVol(this.value)">
+              </div>
+              <div class="led-meter" id="spkMeter">
+                <div class="led-seg"></div><div class="led-seg"></div><div class="led-seg"></div>
+                <div class="led-seg"></div><div class="led-seg"></div><div class="led-seg"></div>
+                <div class="led-seg"></div><div class="led-seg"></div>
+              </div>
+            </div>
+            <div class="ch-val" id="spkVal">150%</div>
+            <button class="btn-mini-reset" onclick="resetSpk()">150%</button>
+          </div>
+
+          <div class="channel-strip">
+            <div class="ch-name">PITCH</div>
+            <div class="fader-area" onwheel="wheelAdjust(event, 'pitchSlider', 0.02)">
+              <div class="v-slider-wrap">
+                <input type="range" class="v-slider pitch-fader" id="pitchSlider" min="0.70" max="1.40" step="0.02" value="1.00" oninput="setPitch(this.value)">
+              </div>
+              <div class="pitch-scale">
+                <span>+HIGH</span>
+                <span>-1.0x</span>
+                <span>-LOW</span>
+              </div>
+            </div>
+            <div class="ch-val pitch-val" id="pitchVal">1.00x</div>
+            <button class="btn-mini-reset" onclick="resetPitch()">원본</button>
+          </div>
+        </div>
+
+        <div class="right-rack">
+          <div>
+            <div class="section-label">
+              <span>PITCH MEMORY (1~5)</span>
+              <button class="btn-mini-reset" onclick="clearAllSlots()">RESET</button>
+            </div>
+            <div class="hardware-deck">
+              <div class="hw-btn-row" id="hwBtnRow"></div>
+            </div>
+
+            <div class="section-label">
+              <span style="color:var(--orange);">VOICE FX (8 MODES)</span>
+              <span id="fxActiveBadge" style="color:var(--orange);">NORMAL</span>
+            </div>
+            <div class="hardware-deck">
+              <div class="fx-btn-grid" id="fxBtnRow"></div>
+            </div>
+
+            <div class="section-label">
+              <span style="color:var(--purple);">SOUND BOARD SFX</span>
+              <span style="color:var(--text-dim);">TAP TO SEND</span>
+            </div>
+            <div class="hardware-deck">
+              <div class="sfx-btn-row">
+                <button class="sfx-key" onclick="playSfx('rimshot')">🥁 두둥탁</button>
+                <button class="sfx-key" onclick="playSfx('siren')">🚨 사이렌</button>
+                <button class="sfx-key" onclick="playSfx('coin')">🪙 코인</button>
+                <button class="sfx-key" onclick="playSfx('fanfare')">🎺 팡파레</button>
+                <button class="sfx-key" onclick="playSfx('fail')">📉 띠로리</button>
+                <button class="sfx-key" onclick="playSfx('squeak')">🦆 삑삑이</button>
+                <button class="sfx-key" onclick="playSfx('laser')">💥 레이저</button>
+                <button class="sfx-key" onclick="playSfx('applause')">👏 박수</button>
+              </div>
+            </div>
+
+            <div class="pc-shortcut-hint">
+              ⌨️ <b>단축키</b> : <b>[1~5]</b> 피치 · <b>[Q~I]</b> 변조 8종 · <b>[M]</b> 음소거
+            </div>
+          </div>
+
+          <div>
+            <button id="muteBtn" class="btn-mute-big" onclick="toggleMute()">🎤 MIC : ON</button>
+            <div class="status-log" id="statusLog">연결 준비 중...</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <audio id="remoteAudio" autoplay playsinline></audio>
+
+  <script>
+    const SECRET_HASH = "a4998191270b33f27898866c9102dd417d4c4e90096a4d33b5eaf671e66871b0";
+
+    const STORAGE_KEY = "duo_voice_hw_slots_v1";
+    let DYNAMIC_ROOM_KEY = "";
+
+    const FX_LIST = [
+      { id: 'normal', icon: '🎙️', label: 'NORMAL', key: 'q' },
+      { id: 'robot',  icon: '🤖', label: 'ROBOT',  key: 'w' },
+      { id: 'cave',   icon: '🦇', label: 'CAVE',   key: 'e' },
+      { id: 'bit8',   icon: '🕹️', label: '8-BIT',  key: 'r' },
+      { id: 'alien',  icon: '👾', label: 'ALIEN',  key: 't' },
+      { id: 'ghost',  icon: '👻', label: 'GHOST',  key: 'y' },
+      { id: 'helium', icon: '🐿️', label: 'HELIUM', key: 'u' },
+      { id: 'demon',  icon: '👿', label: 'DEMON',  key: 'i' }
+    ];
+
+    let peer, rawStream, processedStream, currentCall, dataConn;
+    let audioCtx, micGainNode, spkGainNode, spkLimiter, destinationNode, pitchNode;
+    let monitorGainNode = null;
+    let isMonitoring = false;
+    let recordDestNode, mediaRecorder, recordedChunks = [], recordTimer = null, recordSeconds = 0;
+    let micAnalyser, spkAnalyser, meterAnimId, retryTimer;
+    let isMuted = false;
+    let isVerified = false;
+    let peerVerified = false;
+    let streamVerified = false;
+    let savedMicVol = 1.0;
+    let savedSpkVol = 1.5;
+    let currentPitch = 1.0;
+    let currentFx = 'normal';
+
+    let slots = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [null, null, null, null, null];
+    renderButtons();
+    renderFxButtons();
+
+    async function sha256(text) {
+      const msgBuffer = new TextEncoder().encode(text);
+      const hashBuffer = await crypto.subtle.digest('SHA-256', msgBuffer);
+      const hashArray = Array.from(new Uint8Array(hashBuffer));
+      return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if (document.getElementById('studioView').style.display !== 'block') return;
+      const k = e.key.toLowerCase();
+      if (['1', '2', '3', '4', '5'].includes(k)) {
+        pressKey(parseInt(k, 10) - 1);
+      } else if (k === 'm') {
+        toggleMute();
+      } else {
+        const fx = FX_LIST.find(item => item.key === k);
+        if (fx) setFx(fx.id);
+      }
+    });
+
+    function wheelAdjust(e, sliderId, step) {
+      e.preventDefault();
+      const slider = document.getElementById(sliderId);
+      const min = parseFloat(slider.min);
+      const max = parseFloat(slider.max);
+      let val = parseFloat(slider.value) + (e.deltaY < 0 ? step : -step);
+      val = Math.min(max, Math.max(min, val));
+      slider.value = val;
+      slider.dispatchEvent(new Event('input'));
+    }
+
+    async function insertCoin() {
+      const input = document.getElementById('pinInput');
+      const msg = document.getElementById('pinMsg');
+      const box = document.getElementById('consoleBox');
+
+      const typedHash = await sha256(input.value.trim());
+
+      if (typedHash === SECRET_HASH) {
+        DYNAMIC_ROOM_KEY = "duo_" + typedHash.slice(0, 20);
+        input.blur();
+        document.getElementById('coinView').style.display = 'none';
+        document.getElementById('lobbyView').style.display = 'block';
+        document.getElementById('statusDot').className = 'status-dot credit';
+        document.getElementById('topStatusText').innerText = 'READY';
+        document.getElementById('creditText').innerText = 'CREDIT 01';
+      } else {
+        msg.style.color = '#f87171';
+        msg.innerText = '❌ INVALID COIN! 비밀번호가 틀렸습니다.';
+        input.value = '';
+        box.classList.remove('shake');
+        void box.offsetWidth;
+        box.classList.add('shake');
+      }
+    }
+
+    async function start(role) {
+      const AudioContext = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new AudioContext();
+      if (audioCtx.state === 'suspended') {
+        await audioCtx.resume();
+      }
+
+      try {
+        rawStream = await navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+          video: false
+        });
+      } catch (e) {
+        return alert('브라우저 마이크 권한을 허용해줘야 해!');
+      }
+
+      setupAudioPipeline(rawStream);
+
+      document.getElementById('lobbyView').style.display = 'none';
+      document.getElementById('studioView').style.display = 'block';
+      document.getElementById('creditText').style.display = 'none';
+         document.getElementById('monBtn').style.display = 'inline-flex';
+document.getElementById('recBtn').style.display = 'inline-flex';
+      document.getElementById('exitBtn').style.display = 'block';
+      document.getElementById('roleBadge').innerText = role === '1p' ? '1P' : '2P';
+
+      const dot = document.getElementById('statusDot');
+      dot.className = 'status-dot waiting';
+      document.getElementById('topStatusText').innerText = 'WAITING...';
+
+      const p1Id = DYNAMIC_ROOM_KEY + "_player1";
+      const p2Id = DYNAMIC_ROOM_KEY + "_player2";
+      const myId = role === '1p' ? p1Id : p2Id;
+      const targetId = role === '1p' ? p2Id : p1Id;
+      const targetLabel = role === '1p' ? '2P' : '1P';
+
+      isVerified = false;
+      peerVerified = false;
+      streamVerified = false;
+
+      peer = new Peer(myId, {
+        config: {
+          iceServers: [
+            { urls: 'stun:stun.l.google.com:19302' },
+            { urls: 'stun:stun1.l.google.com:19302' },
+            { urls: 'stun:global.stun.twilio.com:3478' }
+          ]
+        }
+      });
+
+      peer.on('open', () => {
+        document.getElementById('statusLog').innerText = `🟡 ${targetLabel} 입장 대기 중... (미접속)`;
+        tryConnect(targetId, role);
+        retryTimer = setInterval(() => {
+          if (!isVerified && peer && !peer.destroyed) {
+            tryConnect(targetId, role);
+          }
+        }, 2000);
+      });
+
+      peer.on('connection', (conn) => {
+        setupDataConn(conn, role);
+      });
+
+      peer.on('call', (call) => {
+        if (isVerified && currentCall) {
+          call.close();
+          return;
+        }
+        call.answer(processedStream);
+        handleCall(call);
+      });
+
+      peer.on('error', (err) => {
+        if (err.type === 'peer-unavailable') return;
+        if (err.type === 'unavailable-id') {
+          document.getElementById('statusLog').innerText = `❌ 이미 ${role.toUpperCase()} 자리에 누가 접속해 있습니다!`;
+        } else {
+          document.getElementById('statusLog').innerText = `⚠️ 신호 대기 중... (${err.type})`;
+        }
+      });
+    }
+
+    function tryConnect(targetId, role) {
+      if (isVerified || !peer || peer.destroyed) return;
+      if (!dataConn || !dataConn.open) {
+        const conn = peer.connect(targetId, { reliable: true });
+        if (conn) setupDataConn(conn, role);
+      }
+      if (!currentCall || !currentCall.open) {
+        const call = peer.call(targetId, processedStream);
+        if (call) handleCall(call);
+      }
+    }
+
+    function setupDataConn(conn, role) {
+      dataConn = conn;
+      conn.on('open', () => {
+        conn.send({ type: 'HELLO', from: role, room: DYNAMIC_ROOM_KEY });
+      });
+      conn.on('data', (data) => {
+        if (data && data.type === 'HELLO' && data.room === DYNAMIC_ROOM_KEY && data.from !== role) {
+          peerVerified = true;
+          conn.send({ type: 'ACK', from: role, room: DYNAMIC_ROOM_KEY });
+          checkRealConnection();
+        } else if (data && data.type === 'ACK' && data.room === DYNAMIC_ROOM_KEY && data.from !== role) {
+          peerVerified = true;
+          checkRealConnection();
+        }
+      });
+      conn.on('close', () => {
+        resetToWaiting('🟡 상대방 연결이 끊어졌습니다. 대기 중...');
+      });
+    }
+
+    function checkRealConnection() {
+      if (peerVerified && streamVerified && !isVerified) {
+        isVerified = true;
+        if (retryTimer) { clearInterval(retryTimer); retryTimer = null; }
+        document.getElementById('statusDot').className = 'status-dot on-air';
+        document.getElementById('topStatusText').innerText = 'ON AIR';
+        document.getElementById('statusLog').innerText = '🟢 실제 상대방과 쌍방 음성 연결 완료!';
+      }
+    }
+
+    function resetToWaiting(msg) {
+      isVerified = false;
+      peerVerified = false;
+      streamVerified = false;
+      currentCall = null;
+      dataConn = null;
+      document.getElementById('statusDot').className = 'status-dot waiting';
+      document.getElementById('topStatusText').innerText = 'WAITING...';
+      document.getElementById('statusLog').innerText = msg;
+      document.getElementById('audioBtn').style.display = 'none';
+    }
+    function setupAudioPipeline(stream) {
+      const source = audioCtx.createMediaStreamSource(stream);
+      const sampleRate = audioCtx.sampleRate;
+      
+      micGainNode = audioCtx.createGain();
+      micGainNode.gain.value = savedMicVol;
+
+      micAnalyser = audioCtx.createAnalyser();
+      micAnalyser.fftSize = 64;
+
+      destinationNode = audioCtx.createMediaStreamDestination();
+      recordDestNode = audioCtx.createMediaStreamDestination();
+
+      const bufferSize = 2048;
+      pitchNode = audioCtx.createScriptProcessor(bufferSize, 1, 1);
+      const grainLen = 2048;
+      const ringSize = grainLen * 4;
+      const ringBuffer = new Float32Array(ringSize);
+      let writePos = 0;
+      let phase = 0;
+      let subPhase = 0;
+
+      let robotPhase = 0;
+      let alienPhase = 0;
+      let ghostPhase = 0;
+      const echoLen = Math.floor(sampleRate * 0.24);
+      const echoBuf = new Float32Array(echoLen);
+      let echoIdx = 0;
+      const ghostLen = Math.floor(sampleRate * 0.42);
+      const ghostBuf = new Float32Array(ghostLen);
+      let ghostIdx = 0;
+      let lpState = 0;
+      let hpState = 0;
+      let prevIn = 0;
+      let bitHold = 0;
+      let bitCount = 0;
+
+      pitchNode.onaudioprocess = (e) => {
+        const input = e.inputBuffer.getChannelData(0);
+        const output = e.outputBuffer.getChannelData(0);
+        const len = input.length;
+
+        const isPitchNeutral = Math.abs(currentPitch - 1.0) < 0.01 && currentFx !== 'alien' && currentFx !== 'helium';
+
+        for (let i = 0; i < len; i++) {
+          ringBuffer[writePos] = input[i];
+          let sample = input[i];
+
+          if (!isPitchNeutral) {
+            let effectivePitch = currentPitch;
+            if (currentFx === 'alien') {
+              effectivePitch = currentPitch + Math.sin(alienPhase) * 0.16;
+              alienPhase += (2 * Math.PI * 7.0) / sampleRate;
+              if (alienPhase > Math.PI * 2) alienPhase -= Math.PI * 2;
+            } else if (currentFx === 'helium') {
+              effectivePitch = Math.min(1.55, currentPitch * 1.36);
+            }
+
+            const step = (1.0 - effectivePitch) / grainLen;
+            const p1 = phase;
+            const p2 = (phase + 0.5) % 1.0;
+
+            let r1 = writePos - p1 * grainLen;
+            while (r1 < 0) r1 += ringSize;
+            let r2 = writePos - p2 * grainLen;
+            while (r2 < 0) r2 += ringSize;
+
+            const idx1 = Math.floor(r1);
+            const frac1 = r1 - idx1;
+            const s1 = ringBuffer[idx1 % ringSize] * (1 - frac1) + ringBuffer[(idx1 + 1) % ringSize] * frac1;
+
+            const idx2 = Math.floor(r2);
+            const frac2 = r2 - idx2;
+            const s2 = ringBuffer[idx2 % ringSize] * (1 - frac2) + ringBuffer[(idx2 + 1) % ringSize] * frac2;
+
+            const w1 = 1.0 - Math.abs(2.0 * p1 - 1.0);
+            const w2 = 1.0 - Math.abs(2.0 * p2 - 1.0);
+
+            sample = s1 * w1 + s2 * w2;
+
+            phase += step;
+            if (phase >= 1.0) phase -= 1.0;
+            if (phase < 0.0) phase += 1.0;
+          }
+
+          if (currentFx === 'robot') {
+            const carrier = Math.sin(robotPhase) * 0.65 + (Math.sin(robotPhase) >= 0 ? 0.35 : -0.35);
+            robotPhase += (2 * Math.PI * 48.0) / sampleRate;
+            if (robotPhase > Math.PI * 2) robotPhase -= Math.PI * 2;
+            sample = sample * carrier * 1.45;
+          } else if (currentFx === 'cave') {
+            const delayed = echoBuf[echoIdx];
+            echoBuf[echoIdx] = sample + delayed * 0.48;
+            echoIdx = (echoIdx + 1) % echoLen;
+            sample = sample * 0.85 + delayed * 0.65;
+       } else if (currentFx === 'bit8') {
+         hpState = 0.85 * (hpState + sample - prevIn);
+         prevIn = sample;
+         bitCount++;
+         if (bitCount >= 11) {
+           bitHold = Math.round(hpState * 9) / 9;
+           bitCount = 0;
+         }
+         sample = bitHold * 1.3;
+       } else if (currentFx === 'ghost') {
+         const modOffset = Math.floor((Math.sin(ghostPhase) * 0.5 + 0.5) * 180);
+         ghostPhase += (2 * Math.PI * 2.2) / sampleRate;
+         if (ghostPhase > Math.PI * 2) ghostPhase -= Math.PI * 2;
+         const readG = (ghostIdx - modOffset + ghostLen) % ghostLen;
+         const gSample = ghostBuf[readG];
+         ghostBuf[ghostIdx] = sample + gSample * 0.58;
+         ghostIdx = (ghostIdx + 1) % ghostLen;
+         sample = sample * 0.65 + gSample * 0.75;
+       } else if (currentFx === 'demon') {
+            const subStep = (1.0 - 0.72) / grainLen;
+            const sp1 = subPhase;
+            const sp2 = (subPhase + 0.5) % 1.0;
+            let sr1 = writePos - sp1 * grainLen;
+            while (sr1 < 0) sr1 += ringSize;
+            let sr2 = writePos - sp2 * grainLen;
+            while (sr2 < 0) sr2 += ringSize;
+            const ss1 = ringBuffer[Math.floor(sr1) % ringSize];
+            const ss2 = ringBuffer[Math.floor(sr2) % ringSize];
+            const sw1 = 1.0 - Math.abs(2.0 * sp1 - 1.0);
+            const sw2 = 1.0 - Math.abs(2.0 * sp2 - 1.0);
+            const subVoice = ss1 * sw1 + ss2 * sw2;
+            subPhase += subStep;
+            if (subPhase >= 1.0) subPhase -= 1.0;
+            sample = Math.tanh((sample * 0.75 + subVoice * 0.95) * 1.3);
+          }
+
+          output[i] = sample;
+          writePos = (writePos + 1) % ringSize;
+        }
+      };
+
+      source.connect(micGainNode);
+      micGainNode.connect(micAnalyser);
+      micGainNode.connect(pitchNode);
+      pitchNode.connect(destinationNode);
+      pitchNode.connect(recordDestNode);
+      monitorGainNode = audioCtx.createGain();
+      monitorGainNode.gain.value = isMonitoring ? 1.0 : 0.0;
+      pitchNode.connect(monitorGainNode);
+   monitorGainNode.connect(audioCtx.destination);
+      processedStream = destinationNode.stream;
+
+      // iOS 사파리 백그라운드 일시정지 자동 방어 로직
+      audioCtx.onstatechange = () => {
+        if (audioCtx && audioCtx.state === 'suspended' && rawStream) {
+          audioCtx.resume().catch(() => {});
+        }
+      };
+
+      startLevelMeterLoop();
+    }
+
+    // 사파리 앱을 내리거나 화면이 잠길 때 원본 마이크 스트림으로 자동 스위칭
+    document.addEventListener('visibilitychange', () => {
+      if (!currentCall || !currentCall.peerConnection || !rawStream || !processedStream) return;
+      const sender = currentCall.peerConnection.getSenders().find(s => s.track && s.track.kind === 'audio');
+      if (!sender) return;
+
+      if (document.hidden) {
+        const rawTrack = rawStream.getAudioTracks()[0];
+        if (rawTrack) {
+          rawTrack.enabled = !isMuted;
+          sender.replaceTrack(rawTrack).catch(() => {});
+        }
+      } else {
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => {});
+        }
+        const procTrack = processedStream.getAudioTracks()[0];
+        if (procTrack) {
+          sender.replaceTrack(procTrack).catch(() => {});
+        }
+      }
+    });
+
+    function toggleRecording() {
+      if (!audioCtx || !recordDestNode) return;
+
+      if (mediaRecorder && mediaRecorder.state === 'recording') {
+        mediaRecorder.stop();
+        return;
+      }
+
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      recordedChunks = [];
+
+      let options = {};
+      if (MediaRecorder.isTypeSupported('audio/webm;codecs=opus')) {
+        options = { mimeType: 'audio/webm;codecs=opus' };
+      } else if (MediaRecorder.isTypeSupported('audio/mp4')) {
+        options = { mimeType: 'audio/mp4' };
+      }
+
+      try {
+        mediaRecorder = new MediaRecorder(recordDestNode.stream, options);
+      } catch (e) {
+        mediaRecorder = new MediaRecorder(recordDestNode.stream);
+      }
+
+      mediaRecorder.ondataavailable = (e) => {
+        if (e.data && e.data.size > 0) recordedChunks.push(e.data);
+      };
+
+      mediaRecorder.onstop = () => {
+        clearInterval(recordTimer);
+        recordTimer = null;
+        const btn = document.getElementById('recBtn');
+        btn.classList.remove('recording');
+        btn.innerText = '● REC';
+
+        if (recordedChunks.length === 0) return;
+
+        const mimeType = mediaRecorder.mimeType || 'audio/webm';
+        const ext = mimeType.includes('mp4') ? 'm4a' : 'webm';
+        const blob = new Blob(recordedChunks, { type: mimeType });
+        const url = URL.createObjectURL(blob);
+
+        const now = new Date();
+        const stamp = `${now.getFullYear()}${String(now.getMonth()+1).padStart(2,'0')}${String(now.getDate()).padStart(2,'0')}_${String(now.getHours()).padStart(2,'0')}${String(now.getMinutes()).padStart(2,'0')}${String(now.getSeconds()).padStart(2,'0')}`;
+        const a = document.createElement('a');
+        a.style.display = 'none';
+        a.href = url;
+        a.download = `DUO_VOICE_${stamp}.${ext}`;
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(() => {
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+        }, 1000);
+
+        document.getElementById('statusLog').innerText = `💾 녹음 파일 저장 완료! (다운로드 폴더)`;
+      };
+
+      mediaRecorder.start(500);
+      recordSeconds = 0;
+      const btn = document.getElementById('recBtn');
+      btn.classList.add('recording');
+      btn.innerText = '■ 00:00';
+      document.getElementById('statusLog').innerText = '🔴 녹음 중... (내 변조음성 + 상대음성)';
+
+      recordTimer = setInterval(() => {
+        recordSeconds++;
+        const m = String(Math.floor(recordSeconds / 60)).padStart(2, '0');
+        const s = String(recordSeconds % 60).padStart(2, '0');
+        btn.innerText = `■ ${m}:${s}`;
+      }, 1000);
+    }
+
+    function playSfx(type) {
+      if (!audioCtx || !destinationNode) return;
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const now = audioCtx.currentTime;
+
+      const sfxGain = audioCtx.createGain();
+      sfxGain.gain.value = 0.45;
+      sfxGain.connect(destinationNode);
+      sfxGain.connect(recordDestNode);
+      sfxGain.connect(audioCtx.destination);
+
+      if (type === 'coin') {
+        const osc = audioCtx.createOscillator();
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(987.77, now);
+        osc.frequency.setValueAtTime(1318.51, now + 0.08);
+        sfxGain.gain.setValueAtTime(0.3, now);
+        sfxGain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+        osc.connect(sfxGain);
+        osc.start(now);
+        osc.stop(now + 0.36);
+      } else if (type === 'siren') {
+        const osc = audioCtx.createOscillator();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(520, now);
+        osc.frequency.linearRampToValueAtTime(960, now + 0.25);
+        osc.frequency.linearRampToValueAtTime(520, now + 0.5);
+        sfxGain.gain.setValueAtTime(0.28, now);
+        sfxGain.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
+        osc.connect(sfxGain);
+        osc.start(now);
+        osc.stop(now + 0.56);
+      } else if (type === 'rimshot') {
+        [0, 0.14].forEach((offset, idx) => {
+          const osc = audioCtx.createOscillator();
+          const g = audioCtx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(idx === 0 ? 150 : 120, now + offset);
+          osc.frequency.exponentialRampToValueAtTime(45, now + offset + 0.11);
+          g.gain.setValueAtTime(0.5, now + offset);
+          g.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.12);
+          osc.connect(g);
+          g.connect(sfxGain);
+          osc.start(now + offset);
+          osc.stop(now + offset + 0.13);
+        });
+        const bufSize = audioCtx.sampleRate * 0.25;
+        const noiseBuf = audioCtx.createBuffer(1, bufSize, audioCtx.sampleRate);
+        const data = noiseBuf.getChannelData(0);
+        for (let i = 0; i < bufSize; i++) data[i] = Math.random() * 2 - 1;
+        const noise = audioCtx.createBufferSource();
+        noise.buffer = noiseBuf;
+        const ng = audioCtx.createGain();
+        ng.gain.setValueAtTime(0.45, now + 0.28);
+        ng.gain.exponentialRampToValueAtTime(0.001, now + 0.52);
+        noise.connect(ng);
+        ng.connect(sfxGain);
+        noise.start(now + 0.28);
+      } else if (type === 'fanfare') {
+        const notes = [
+          { f: 523.25, t: 0.00, d: 0.11 },
+          { f: 659.25, t: 0.11, d: 0.11 },
+          { f: 783.99, t: 0.22, d: 0.11 },
+          { f: 1046.5, t: 0.34, d: 0.38 }
+        ];
+        notes.forEach(n => {
+          const osc = audioCtx.createOscillator();
+          const g = audioCtx.createGain();
+          osc.type = 'square';
+          osc.frequency.setValueAtTime(n.f, now + n.t);
+          g.gain.setValueAtTime(0.24, now + n.t);
+          g.gain.exponentialRampToValueAtTime(0.001, now + n.t + n.d);
+          osc.connect(g);
+          g.connect(sfxGain);
+          osc.start(now + n.t);
+          osc.stop(now + n.t + n.d + 0.01);
+        });
+      } else if (type === 'fail') {
+        const steps = [
+          { f: 392.00, t: 0.00, d: 0.18 },
+          { f: 369.99, t: 0.19, d: 0.18 },
+          { f: 349.23, t: 0.38, d: 0.18 }
+        ];
+        steps.forEach(n => {
+          const osc = audioCtx.createOscillator();
+          const g = audioCtx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(n.f, now + n.t);
+          g.gain.setValueAtTime(0.25, now + n.t);
+          g.gain.exponentialRampToValueAtTime(0.001, now + n.t + n.d);
+          osc.connect(g);
+          g.connect(sfxGain);
+          osc.start(now + n.t);
+          osc.stop(now + n.t + n.d + 0.01);
+        });
+        const endOsc = audioCtx.createOscillator();
+        const endG = audioCtx.createGain();
+        endOsc.type = 'sawtooth';
+        endOsc.frequency.setValueAtTime(329.63, now + 0.57);
+        endOsc.frequency.linearRampToValueAtTime(246.94, now + 1.05);
+        endG.gain.setValueAtTime(0.28, now + 0.57);
+        endG.gain.exponentialRampToValueAtTime(0.001, now + 1.08);
+        endOsc.connect(endG);
+        endG.connect(sfxGain);
+        endOsc.start(now + 0.57);
+        endOsc.stop(now + 1.1);
+      } else if (type === 'squeak') {
+        [0, 0.13].forEach(offset => {
+          const osc = audioCtx.createOscillator();
+          const g = audioCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(750, now + offset);
+          osc.frequency.exponentialRampToValueAtTime(1950, now + offset + 0.05);
+          osc.frequency.exponentialRampToValueAtTime(900, now + offset + 0.10);
+          g.gain.setValueAtTime(0.55, now + offset);
+          g.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.11);
+          osc.connect(g);
+          g.connect(sfxGain);
+          osc.start(now + offset);
+          osc.stop(now + offset + 0.12);
+        });
+      } else if (type === 'laser') {
+        // 삐융! 광선총
+        const lOsc = audioCtx.createOscillator();
+        const lG = audioCtx.createGain();
+        lOsc.type = 'sawtooth';
+        lOsc.frequency.setValueAtTime(1600, now);
+        lOsc.frequency.exponentialRampToValueAtTime(140, now + 0.22);
+        lG.gain.setValueAtTime(0.35, now);
+        lG.gain.exponentialRampToValueAtTime(0.001, now + 0.23);
+        lOsc.connect(lG);
+        lG.connect(sfxGain);
+        lOsc.start(now);
+        lOsc.stop(now + 0.24);
+        // 쾅! 저음 폭발
+        const bLen = Math.floor(audioCtx.sampleRate * 0.45);
+        const bBuf = audioCtx.createBuffer(1, bLen, audioCtx.sampleRate);
+        const bData = bBuf.getChannelData(0);
+        for (let i = 0; i < bLen; i++) bData[i] = Math.random() * 2 - 1;
+        const bSrc = audioCtx.createBufferSource();
+        bSrc.buffer = bBuf;
+        const filter = audioCtx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(420, now + 0.16);
+        filter.frequency.exponentialRampToValueAtTime(75, now + 0.6);
+        const bG = audioCtx.createGain();
+        bG.gain.setValueAtTime(0.75, now + 0.16);
+        bG.gain.exponentialRampToValueAtTime(0.001, now + 0.6);
+        bSrc.connect(filter);
+        filter.connect(bG);
+        bG.connect(sfxGain);
+        bSrc.start(now + 0.16);
+      } else if (type === 'applause') {
+        // 짝짝짝 와글와글 박수갈채
+        for (let c = 0; c < 14; c++) {
+          const offset = c * 0.065 + Math.random() * 0.025;
+          const cLen = Math.floor(audioCtx.sampleRate * 0.08);
+          const cBuf = audioCtx.createBuffer(1, cLen, audioCtx.sampleRate);
+          const cData = cBuf.getChannelData(0);
+          for (let i = 0; i < cLen; i++) cData[i] = Math.random() * 2 - 1;
+          const cSrc = audioCtx.createBufferSource();
+          cSrc.buffer = cBuf;
+          const bp = audioCtx.createBiquadFilter();
+          bp.type = 'bandpass';
+          bp.frequency.value = 1100 + Math.random() * 900;
+          bp.Q.value = 1.4;
+          const cG = audioCtx.createGain();
+          const peak = Math.sin((c / 14) * Math.PI) * 0.35 + 0.12;
+          cG.gain.setValueAtTime(peak, now + offset);
+          cG.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.075);
+          cSrc.connect(bp);
+          bp.connect(cG);
+          cG.connect(sfxGain);
+          cSrc.start(now + offset);
+        }
+      }
+    }
+    
+
+    function setFx(fxId) {
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+      if (currentFx === fxId && fxId !== 'normal') {
+        currentFx = 'normal';
+      } else {
+        currentFx = fxId;
+      }
+      const found = FX_LIST.find(f => f.id === currentFx);
+      document.getElementById('fxActiveBadge').innerText = found ? found.label : 'NORMAL';
+      renderFxButtons();
+    }
+
+    function renderFxButtons() {
+      const row = document.getElementById('fxBtnRow');
+      row.innerHTML = '';
+
+      FX_LIST.forEach(fx => {
+        const isActive = currentFx === fx.id;
+        const housing = document.createElement('div');
+        housing.className = 'hw-btn-housing';
+
+        const btn = document.createElement('button');
+        btn.className = `fx-key ${isActive ? 'active' : ''}`;
+        btn.onclick = () => setFx(fx.id);
+        btn.innerHTML = `
+          <div class="fx-lamp"></div>
+          <div class="fx-icon">${fx.icon}</div>
+          <div class="fx-name">${fx.label}</div>
+        `;
+
+        housing.appendChild(btn);
+        row.appendChild(housing);
+      });
+    }
+
+    function startLevelMeterLoop() {
+      const micSegs = document.querySelectorAll('#micMeter .led-seg');
+      const spkSegs = document.querySelectorAll('#spkMeter .led-seg');
+      const dataArray = new Uint8Array(32);
+
+      function updateMeters() {
+        if (micAnalyser && !isMuted) {
+          micAnalyser.getByteFrequencyData(dataArray);
+          const avg = dataArray.reduce((a, b) => a + b, 0) / dataArray.length;
+          lightLeds(micSegs, Math.min(8, Math.round((avg / 70) * 8)));
+        } else {
+          lightLeds(micSegs, 0);
+        }
+
+        if (spkAnalyser && isVerified) {
+          spkAnalyser.getByteFrequencyData(dataArray);
+          const avg = dataArray.reduce((a, b) => a + b, 0) / dataArray.length;
+          lightLeds(spkSegs, Math.min(8, Math.round((avg / 70) * 8)));
+        } else {
+          lightLeds(spkSegs, 0);
+        }
+
+        meterAnimId = requestAnimationFrame(updateMeters);
+      }
+      updateMeters();
+    }
+
+    function lightLeds(segs, count) {
+      segs.forEach((seg, idx) => {
+        seg.className = 'led-seg';
+        if (idx < count) {
+          seg.classList.add('on');
+          if (idx < 5) seg.classList.add('low');
+          else if (idx < 7) seg.classList.add('mid');
+          else seg.classList.add('high');
+        }
+      });
+    }
+
+    function setMicVol(val) {
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+      document.getElementById('micVal').innerText = val + '%';
+      savedMicVol = val / 100;
+      if (micGainNode && !isMuted) micGainNode.gain.value = savedMicVol;
+    }
+    function resetMic() { document.getElementById('micVol').value = 100; setMicVol(100); }
+
+    function setSpkVol(val) {
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+      document.getElementById('spkVal').innerText = val + '%';
+      savedSpkVol = val / 100;
+      const audio = document.getElementById('remoteAudio');
+      audio.volume = Math.min(savedSpkVol, 1.0);
+      if (spkGainNode) {
+        spkGainNode.gain.value = savedSpkVol > 1.0 ? (savedSpkVol - 1.0) : 0;
+      }
+    }
+    function resetSpk() { document.getElementById('spkVol').value = 150; setSpkVol(150); }
+
+    function setPitch(val) {
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+      currentPitch = parseFloat(val);
+      document.getElementById('pitchSlider').value = currentPitch.toFixed(2);
+      document.getElementById('pitchVal').innerText = currentPitch.toFixed(2) + 'x';
+      renderButtons();
+    }
+    function resetPitch() { setPitch(1.00); }
+
+    function pressKey(idx) {
+      if (slots[idx] === null) {
+        slots[idx] = parseFloat(currentPitch.toFixed(2));
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(slots));
+        renderButtons();
+      } else {
+        setPitch(slots[idx]);
+      }
+    }
+
+    function clearAllSlots() {
+      slots = [null, null, null, null, null];
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(slots));
+      renderButtons();
+    }
+
+    function renderButtons() {
+      const row = document.getElementById('hwBtnRow');
+      row.innerHTML = '';
+
+      slots.forEach((val, idx) => {
+        const isSaved = val !== null;
+        const isPressed = isSaved && Math.abs(currentPitch - val) < 0.005;
+
+        const housing = document.createElement('div');
+        housing.className = 'hw-btn-housing';
+
+        const btn = document.createElement('button');
+        btn.className = `hw-key ${isSaved ? 'saved' : 'inactive'} ${isPressed ? 'pressed' : ''}`;
+        btn.onclick = () => pressKey(idx);
+
+        btn.innerHTML = `
+          <div class="key-lamp"></div>
+          <div class="key-label">CH ${idx + 1}</div>
+          <div class="key-val">${isSaved ? val.toFixed(2) : '---'}</div>
+        `;
+
+        housing.appendChild(btn);
+        row.appendChild(housing);
+      });
+    }
+
+    function handleCall(call) {
+      currentCall = call;
+      call.on('stream', async (remoteStream) => {
+        const tracks = remoteStream.getAudioTracks();
+        if (!tracks || tracks.length === 0 || tracks[0].readyState !== 'live') return;
+
+        const audio = document.getElementById('remoteAudio');
+        audio.srcObject = remoteStream;
+        audio.muted = false;
+        audio.volume = Math.min(savedSpkVol, 1.0);
+
+        if (audioCtx) {
+          if (audioCtx.state === 'suspended') await audioCtx.resume();
+          const remoteSrc = audioCtx.createMediaStreamSource(remoteStream);
+          
+          spkAnalyser = audioCtx.createAnalyser();
+          spkAnalyser.fftSize = 64;
+          remoteSrc.connect(spkAnalyser);
+
+          spkGainNode = audioCtx.createGain();
+          spkGainNode.gain.value = savedSpkVol > 1.0 ? (savedSpkVol - 1.0) : 0;
+
+          spkLimiter = audioCtx.createDynamicsCompressor();
+          spkLimiter.threshold.value = -3;
+          spkLimiter.knee.value = 6;
+          spkLimiter.ratio.value = 12;
+          spkLimiter.attack.value = 0.003;
+          spkLimiter.release.value = 0.1;
+
+          remoteSrc.connect(spkGainNode);
+          spkGainNode.connect(spkLimiter);
+          spkLimiter.connect(audioCtx.destination);
+          spkLimiter.connect(recordDestNode);
+        }
+
+        audio.play().catch(() => {
+          document.getElementById('audioBtn').style.display = 'block';
+        });
+
+        streamVerified = true;
+        checkRealConnection();
+      });
+
+      call.on('close', () => {
+        if (currentCall !== call) return;
+        resetToWaiting('🟡 상대방이 통화를 종료했습니다. 대기 중...');
+      });
+    }
+
+    function forcePlayAudio() {
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+      const audio = document.getElementById('remoteAudio');
+      audio.muted = false;
+      audio.play();
+      document.getElementById('audioBtn').style.display = 'none';
+    }
+
+    function toggleMute() {
+      if (!micGainNode) return;
+      isMuted = !isMuted;
+      micGainNode.gain.value = isMuted ? 0 : savedMicVol;
+      const btn = document.getElementById('muteBtn');
+      btn.innerText = isMuted ? '🔇 MIC : MUTED' : '🎤 MIC : ON';
+      btn.classList.toggle('muted', isMuted);
+    }
+ function toggleMonitor() {
+   if (!monitorGainNode) return;
+   if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+   isMonitoring = !isMonitoring;
+   monitorGainNode.gain.value = isMonitoring ? 1.0 : 0.0;
+   const btn = document.getElementById('monBtn');
+   btn.classList.toggle('active', isMonitoring);
+   btn.innerText = isMonitoring ? '🎧 MON ON' : '🎧 MON';
+   document.getElementById('statusLog').innerText = isMonitoring
+     ? '🎧 내 목소리 모니터링 ON (이어폰 권장)'
+     : '🔇 내 목소리 모니터링 OFF';
+ }
+
+    function leaveChat() {
+      if (mediaRecorder && mediaRecorder.state === 'recording') {
+        mediaRecorder.stop();
+      }
+      isVerified = false;
+      peerVerified = false;
+      streamVerified = false;
+      if (retryTimer) { clearInterval(retryTimer); retryTimer = null; }
+      if (meterAnimId) cancelAnimationFrame(meterAnimId);
+      if (dataConn) { dataConn.close(); dataConn = null; }
+      if (currentCall) { currentCall.close(); currentCall = null; }
+      if (peer) { peer.destroy(); peer = null; }
+      if (rawStream) { rawStream.getTracks().forEach(t => t.stop()); rawStream = null; }
+      if (audioCtx) { audioCtx.close(); audioCtx = null; }
+
+      isMuted = false;
+      spkGainNode = null;
+      spkLimiter = null;
+      spkAnalyser = null;
+      micAnalyser = null;
+      setFx('normal');
+      resetPitch();
+
+      document.getElementById('remoteAudio').srcObject = null;
+      document.getElementById('lobbyView').style.display = 'block';
+      document.getElementById('studioView').style.display = 'none';
+   isMonitoring = false;
+   monitorGainNode = null;
+   const monBtn = document.getElementById('monBtn');
+   monBtn.style.display = 'none';
+   monBtn.classList.remove('active');
+   monBtn.innerText = '🎧 MON';document.getElementById('recBtn').style.display = 'none';
+      document.getElementById('exitBtn').style.display = 'none';
+      document.getElementById('audioBtn').style.display = 'none';
+      document.getElementById('creditText').style.display = 'inline';
+      document.getElementById('creditText').innerText = 'CREDIT 01';
+      document.getElementById('statusDot').className = 'status-dot credit';
+      document.getElementById('topStatusText').innerText = 'READY';
+      document.getElementById('muteBtn').innerText = '🎤 MIC : ON';
+      document.getElementById('muteBtn').classList.remove('muted');
+    }
+  </script>
+</body>
+</html>
